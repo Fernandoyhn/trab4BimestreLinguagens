@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#786f64"/>
+    </marker>
+    <marker id="setaErro" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c92a2a"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="470" fill="#f6f3ee"/>
+
+  <!-- Barramento -->
+  <rect x="40" y="205" width="920" height="56" rx="12" fill="#231f1a"/>
+  <text x="500" y="239" text-anchor="middle" fill="#fff" font-size="20" font-weight="700">bus  —  on() · emit() · '*'</text>
+
+  <!-- Produtores / consumidores de cima -->
+  <g font-size="15" font-weight="700" fill="#231f1a" text-anchor="middle">
+    <rect x="40" y="40" width="150" height="70" rx="12" fill="#fff" stroke="#e8590c" stroke-width="2"/>
+    <text x="115" y="72">Cardápio</text><text x="115" y="94" font-size="12" font-weight="400" fill="#786f64">clique do usuário</text>
+
+    <rect x="230" y="40" width="150" height="70" rx="12" fill="#fff" stroke="#b7791f" stroke-width="2"/>
+    <text x="305" y="72">Estoque</text><text x="305" y="94" font-size="12" font-weight="400" fill="#786f64">reserva / devolve</text>
+
+    <rect x="420" y="40" width="150" height="70" rx="12" fill="#fff" stroke="#7048e8" stroke-width="2"/>
+    <text x="495" y="72">Caixa</text><text x="495" y="94" font-size="12" font-weight="400" fill="#786f64">async / await</text>
+
+    <rect x="610" y="40" width="150" height="70" rx="12" fill="#fff" stroke="#1c7ed6" stroke-width="2"/>
+    <text x="685" y="72">Cozinha</text><text x="685" y="94" font-size="12" font-weight="400" fill="#786f64">timer de 3 s</text>
+
+    <rect x="800" y="40" width="160" height="70" rx="12" fill="#fff" stroke="#2b8a3e" stroke-width="2"/>
+    <text x="880" y="72">Entregador</text><text x="880" y="94" font-size="12" font-weight="400" fill="#786f64">timer de 3 s</text>
+  </g>
+
+  <!-- Setas componentes ↕ bus -->
+  <g stroke="#786f64" stroke-width="2" fill="none" marker-end="url(#seta)">
+    <path d="M100 110 V200"/>
+    <path d="M290 110 V200"/><path d="M320 200 V115"/>
+    <path d="M480 110 V200"/><path d="M510 200 V115"/>
+    <path d="M670 110 V200"/><path d="M700 200 V115"/>
+    <path d="M865 110 V200"/><path d="M895 200 V115"/>
+  </g>
+
+  <g font-size="11" fill="#786f64" font-family="ui-monospace, Menlo, monospace">
+    <text x="106" y="160">↓ pedido:criado</text>
+    <text x="326" y="140">↑ pedido:criado</text>
+    <text x="516" y="140">↑ estoque:reservado</text>
+    <text x="706" y="140">↑ pagamento:aprovado</text>
+    <text x="859" y="185" text-anchor="end">↑ pedido:pronto</text>
+  </g>
+  <text x="960" y="30" text-anchor="end" font-size="12" fill="#786f64">↓ publica   ↑ ouve</text>
+
+  <!-- Consumidores de baixo -->
+  <g font-size="15" font-weight="700" fill="#231f1a" text-anchor="middle">
+    <rect x="120" y="330" width="200" height="70" rx="12" fill="#fff" stroke="#e6e0d6" stroke-width="2"/>
+    <text x="220" y="362">Painel</text><text x="220" y="384" font-size="12" font-weight="400" fill="#786f64">situação de cada pedido</text>
+
+    <rect x="400" y="330" width="200" height="70" rx="12" fill="#fff" stroke="#e6e0d6" stroke-width="2"/>
+    <text x="500" y="362">Log</text><text x="500" y="384" font-size="12" font-weight="400" fill="#786f64">ouvinte curinga '*'</text>
+
+    <rect x="680" y="330" width="200" height="70" rx="12" fill="#fff" stroke="#e6e0d6" stroke-width="2"/>
+    <text x="780" y="362">Faturamento</text><text x="780" y="384" font-size="12" font-weight="400" fill="#786f64">só ouve eventos</text>
+  </g>
+  <g stroke="#786f64" stroke-width="2" fill="none" marker-end="url(#seta)">
+    <path d="M220 266 V325"/><path d="M500 266 V325"/><path d="M780 266 V325"/>
+  </g>
+
+  <text x="500" y="440" text-anchor="middle" font-size="14" fill="#786f64">Ninguém chama ninguém: cada componente só publica fatos e reage aos fatos que lhe interessam.</text>
+</svg>

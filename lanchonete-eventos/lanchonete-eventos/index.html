@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Lanchonete Orientada a Eventos</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f3ee; color: #231f1a; margin: 0; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  .sub { margin: 0 0 16px; color: #786f64; }
+  .faturamento { display: flex; gap: 24px; margin-bottom: 16px; }
+  .faturamento div { background: #fff; border: 1px solid #e6e0d6; border-radius: 12px; padding: 10px 16px; }
+  .faturamento b { font-size: 1.3rem; display: block; }
+  .grade { display: grid; grid-template-columns: 280px 1fr 1fr; gap: 16px; }
+  .caixa { background: #fff; border: 1px solid #e6e0d6; border-radius: 12px; padding: 16px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  #cardapio button { display: block; width: 100%; margin-bottom: 8px; padding: 10px 12px; text-align: left;
+    font-size: 1rem; border: 1px solid #e6e0d6; border-radius: 8px; background: #fff; cursor: pointer; }
+  #cardapio button:hover:not(:disabled) { border-color: #e8590c; }
+  #cardapio button:disabled { opacity: 0.45; cursor: not-allowed; }
+  #cardapio small { display: block; margin-top: 2px; color: #786f64; }
+  .repor { margin-top: 8px; padding: 8px 12px; font-size: 0.95rem; border: 0; border-radius: 8px; background: #231f1a; color: #fff; cursor: pointer; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  #pedidos li { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; background: #f6f3ee; border-left: 4px solid #ccc; }
+  #pedidos li.pago { border-color: #7048e8; }
+  #pedidos li.pronto { border-color: #1c7ed6; }
+  #pedidos li.entregue { border-color: #2b8a3e; }
+  #pedidos li.recusado { border-color: #c92a2a; }
+  #log { font: 13px/1.5 ui-monospace, monospace; max-height: 440px; overflow-y: auto; }
+  #log li { border-bottom: 1px solid #f0ebe3; padding: 2px 0; }
+  #log b { color: #e8590c; }
+</style>
+</head>
+<body>
+<h1>Lanchonete Orientada a Eventos</h1>
+<p class="sub">Clique em um item para fazer um pedido.</p>
+
+<div class="faturamento">
+  <div>Faturamento <b id="total">R$ 0,00</b></div>
+  <div>Pedidos entregues <b id="entregues">0</b></div>
+</div>
+
+<div class="grade">
+  <section class="caixa cardapio">
+    <h2>Cardápio</h2>
+    <div id="cardapio"></div>
+    <button class="repor" id="repor">Repor estoque</button>
+  </section>
+  <section class="caixa"><h2>Pedidos</h2><ul id="pedidos"></ul></section>
+  <section class="caixa"><h2>Eventos (log)</h2><ul id="log"></ul></section>
+</div>
+
+<script>
+// Barramento de eventos.
+// on() registra um ouvinte para um evento; emit() dispara o evento
+// e chama cada função registrada para ele.
+const bus = {
+  ouvintes: {},
+
+  on(evento, handler) {
+    (this.ouvintes[evento] ??= []).push(handler);
+  },
+
+  // A entrega é síncrona: os handlers rodam antes de emit() terminar.
+  // O ouvinte '*' (o log) recebe primeiro para mostrar os eventos na ordem certa.
+  emit(evento, dados) {
+    for (const handler of this.ouvintes['*'] ?? []) handler(evento, dados);
+    for (const handler of this.ouvintes[evento] ?? []) handler(dados);
+  },
+};
+
+// Executa o callback depois de alguns milissegundos.
+function depoisDe(ms, callback) {
+  setTimeout(callback, ms);
+}
+
+// Mesma ideia, mas com Promise, para usar com await.
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const reais = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const CARDAPIO = [
+  { nome: 'Hambúrguer', preco: 28 },
+  { nome: 'Pizza', preco: 39 },
+  { nome: 'Batata frita', preco: 14 },
+  { nome: 'Milkshake', preco: 18 },
+];
+
+// A partir daqui, cada bloco é um componente. Nenhum deles chama
+// outro diretamente: todos só usam o bus.
+
+// Cardápio: transforma o clique em um pedido.
+const cardapio = document.getElementById('cardapio');
+for (const item of CARDAPIO) {
+  cardapio.innerHTML += `<button data-item="${item.nome}">
+    <span>${item.nome}</span><small>${reais(item.preco)} · <span class="qtd"></span></small></button>`;
+}
+
+let ultimoId = 0;
+cardapio.addEventListener('click', (e) => {
+  const botao = e.target.closest('button'); // um ouvinte só para todos os botões
+  if (!botao) return;
+  const item = CARDAPIO.find((i) => i.nome === botao.dataset.item);
+  bus.emit('pedido:criado', { id: ++ultimoId, item: item.nome, preco: item.preco });
+});
+
+// O cardápio também ouve o estoque para mostrar as quantidades.
+bus.on('estoque:atualizado', (quantidades) => {
+  for (const botao of cardapio.querySelectorAll('button')) {
+    const qtd = quantidades[botao.dataset.item];
+    botao.querySelector('.qtd').textContent = qtd === 0 ? 'esgotado' : `${qtd} restantes`;
+    botao.disabled = qtd === 0;
+  }
+});
+
+document.getElementById('repor').addEventListener('click', () => bus.emit('estoque:reposicao-solicitada', {}));
+
+// Estoque: reserva o item e devolve se o pagamento for recusado.
+const estoque = { 'Hambúrguer': 5, 'Pizza': 3, 'Batata frita': 6, 'Milkshake': 4 };
+
+bus.on('pedido:criado', (pedido) => {
+  estoque[pedido.item] -= 1;
+  bus.emit('estoque:reservado', pedido);
+  if (estoque[pedido.item] === 0) bus.emit('estoque:esgotado', pedido);
+  bus.emit('estoque:atualizado', { ...estoque });
+});
+
+bus.on('pagamento:recusado', (pedido) => {
+  estoque[pedido.item] += 1;
+  bus.emit('estoque:atualizado', { ...estoque });
+});
+
+bus.on('estoque:reposicao-solicitada', () => {
+  for (const nome in estoque) estoque[nome] += 5;
+  bus.emit('estoque:atualizado', { ...estoque });
+});
+
+// Caixa: simula a resposta da operadora do cartão sem travar a página.
+bus.on('estoque:reservado', async (pedido) => {
+  await esperar(1500);
+  if (Math.random() < 0.2) bus.emit('pagamento:recusado', pedido);
+  else bus.emit('pagamento:aprovado', pedido);
+});
+
+// Cozinha
+bus.on('pagamento:aprovado', (pedido) => {
+  depoisDe(3000, () => bus.emit('pedido:pronto', pedido));
+});
+
+// Entregador
+bus.on('pedido:pronto', (pedido) => {
+  depoisDe(3000, () => bus.emit('pedido:entregue', pedido));
+});
+
+// Faturamento: foi adicionado depois, sem mudar os outros componentes.
+let total = 0;
+let entregues = 0;
+bus.on('pagamento:aprovado', (pedido) => {
+  total += pedido.preco;
+  document.getElementById('total').textContent = reais(total);
+});
+bus.on('pedido:entregue', () => {
+  entregues += 1;
+  document.getElementById('entregues').textContent = entregues;
+});
+
+// Lista de pedidos
+const lista = document.getElementById('pedidos');
+const status = {
+  'pedido:criado': ['', 'aguardando pagamento'],
+  'pagamento:aprovado': ['pago', 'pago, em preparo'],
+  'pagamento:recusado': ['recusado', 'pagamento recusado'],
+  'pedido:pronto': ['pronto', 'saiu para entrega'],
+  'pedido:entregue': ['entregue', 'entregue'],
+};
+for (const [evento, [classe, texto]] of Object.entries(status)) {
+  bus.on(evento, (pedido) => {
+    let li = document.getElementById('pedido-' + pedido.id);
+    if (!li) {
+      li = document.createElement('li');
+      li.id = 'pedido-' + pedido.id;
+      lista.prepend(li);
+    }
+    li.className = classe;
+    li.textContent = `#${pedido.id} ${pedido.item}: ${texto}`;
+  });
+}
+
+// Log: ouve todos os eventos ('*').
+const log = document.getElementById('log');
+bus.on('*', (evento, dados) => {
+  const li = document.createElement('li');
+  const detalhe = dados.id ? `#${dados.id} ${dados.item}` : '';
+  li.innerHTML = `${new Date().toLocaleTimeString('pt-BR')} <b>${evento}</b> ${detalhe}`;
+  log.prepend(li);
+});
+
+// Mostra as quantidades iniciais no cardápio.
+bus.emit('estoque:atualizado', { ...estoque });
+</script>
+</body>
+</html>
